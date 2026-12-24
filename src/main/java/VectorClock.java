@@ -6,6 +6,16 @@ public final class VectorClock {
     private final Map<String,Long> counters;
     public VectorClock() { counters=Map.of(); }
     private VectorClock(Map<String,Long> values) { counters=Map.copyOf(values); }
+    public static VectorClock fromSnapshot(Map<String,Long> values) {
+        var clean = new HashMap<String,Long>();
+        values.forEach((id,value)->{
+            if(id==null||id.isBlank()||value==null||value<0)throw new IllegalArgumentException("Invalid counter");
+            if(value>0)clean.put(id,value);
+        });
+        return new VectorClock(clean);
+    }
+    @Override public boolean equals(Object other){return other instanceof VectorClock clock && counters.equals(clock.counters);}
+    @Override public int hashCode(){return counters.hashCode();}
     private long get(String node) { return counters.getOrDefault(node,0L); }
     public Map<String,Long> snapshot() { return counters; }
     public VectorClock tick(String node) {
@@ -27,6 +37,7 @@ public final class VectorClock {
         for(String key:keys) {
             less |= get(key)<other.get(key);
             greater |= get(key)>other.get(key);
+            if(less&&greater)return Order.CONCURRENT;
         }
         if(less&&greater) return Order.CONCURRENT;
         if(less) return Order.BEFORE;
