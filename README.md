@@ -45,7 +45,29 @@ The test exercises the four comparison relations, local increments, immutable sn
 
 ## Where it stops
 
-Comparison and merge require O(r) time and memory for r replica IDs. The library does not implement replication, synchronisation, conflict resolution or removal of retired replicas. A vector clock identifies concurrent changes; it cannot decide which version of application data to keep.
+Comparison and merge require O(r) time and memory for r replica IDs. The library does not implement a replication transport, conflict resolution or removal of retired replicas. A vector clock identifies concurrent changes; it cannot decide which version of application data to keep.
+
+## Deliver events in causal order
+
+A vector clock tells whether events depend on each other. A receiver also needs to decide when an event is safe to hand to application code.
+
+```java
+var created = new VectorClock().tick("A");
+var a = new CausalInbox.Event<>("A", created, "create document");
+var b = new CausalInbox.Event<>("B", created.tick("B"), "edit document");
+
+var inbox = new CausalInbox<String>(128);
+inbox.accept(b);  // empty: B depends on A
+inbox.accept(a);  // [a, b]
+```
+
+For a broadcast from sender s, the receiver waits until the sender counter is exactly one greater than the delivered counter for s. All other counters must be no greater than the corresponding delivered counters. Receiving a broadcast does not itself increment the receiver's counter.
+
+The inbox deduplicates events by sender and sequence, bounds outstanding messages, and accepts an immediately deliverable event even when the buffer is full. After delivery it repeatedly checks pending events until no dependencies can be satisfied. A checkpoint can initialize another inbox, but persisting pending events is the caller's responsibility.
+
+This is an in-memory causal broadcast primitive, not a transport or consensus protocol. It assumes trustworthy clocks and consistent sender identities, a counter increment per broadcast, and eventual arrival of dependencies. A permanently missing event can block later events; a full buffer rejects additional blocked events.
+
+The dedicated test delivers 100 shuffled broadcasts in their original causal order and checks duplicate suppression, checkpoint recovery and backpressure.
 
 ## Build and test
 
@@ -55,6 +77,7 @@ Requires a JDK 17 or later. There are no external dependencies.
 mkdir -p build
 javac --release 17 -d build src/main/java/*.java src/test/java/*.java
 java -cp build VectorClockTest
+java -cp build CausalInboxTest
 ```
 
 Run the example with `java -cp build VectorClock`.

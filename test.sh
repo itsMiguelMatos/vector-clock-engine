@@ -4,3 +4,4 @@ cd "$(dirname "$0")"
 mkdir -p build
 javac --release 17 -d build src/main/java/*.java src/test/java/*.java
 java -cp build VectorClockTest
+java -cp build CausalInboxTest

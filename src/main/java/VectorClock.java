@@ -39,7 +39,6 @@ public final class VectorClock {
             greater |= get(key)>other.get(key);
             if(less&&greater)return Order.CONCURRENT;
         }
-        if(less&&greater) return Order.CONCURRENT;
         if(less) return Order.BEFORE;
         if(greater) return Order.AFTER;
         return Order.EQUAL;
